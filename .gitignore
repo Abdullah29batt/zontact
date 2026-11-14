@@ -40,3 +40,6 @@ outputs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Original pre-refactor scripts and images (kept locally, not published)
+_archive_original/

@@ -139,6 +139,7 @@ zontact/
 ├── docs/images/              # README charts
 ├── tests/                    # pytest
 ├── Makefile
+├── LICENSE                   # MIT
 ├── pyproject.toml
 └── requirements.txt          # pinned versions
 ```
@@ -175,6 +176,10 @@ All match data comes from **[StatsBomb Open Data](https://github.com/statsbomb/o
 StatsBomb Public Data User Agreement, which requires any published analysis to credit StatsBomb with its logo.
 Raw data is not redistributed in this repository. Download it with `data/download_data.py`.
 
+## Licence
+
+Code: [MIT](LICENSE). The StatsBomb data is not covered by this licence; it remains subject to the StatsBomb Public Data User Agreement.
+
 ## Author
 
-Abdullah, solo project. [GitHub: Abdullah29batt](https://github.com/Abdullah29batt)
+Abdullah Mohammed Ibrahim, solo project. [GitHub: Abdullah29batt](https://github.com/Abdullah29batt)
