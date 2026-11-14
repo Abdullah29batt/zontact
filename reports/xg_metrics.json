@@ -1,0 +1,62 @@
+{
+  "dataset": {
+    "source": "StatsBomb Open Data",
+    "competition": "La Liga 2015/16 (competition_id=11, season_id=27)",
+    "matches": "first 20 matches in the StatsBomb matches file",
+    "match_ids": [
+      3825739,
+      3825848,
+      3825895,
+      3825894,
+      3825855,
+      3825908,
+      3825883,
+      3825900,
+      3825902,
+      3825876,
+      3825846,
+      3825869,
+      3825882,
+      3825849,
+      3825860,
+      3825847,
+      3825817,
+      3825778,
+      3825777,
+      3825740
+    ]
+  },
+  "data": {
+    "shots": 490,
+    "goals": 65,
+    "goal_rate": 0.1327
+  },
+  "holdout": {
+    "n_train": 367,
+    "n_test": 123,
+    "test_goals": 16,
+    "model": {
+      "roc_auc": 0.8254,
+      "log_loss": 0.3143,
+      "brier": 0.0981
+    },
+    "statsbomb_xg": {
+      "roc_auc": 0.8312,
+      "log_loss": 0.319,
+      "brier": 0.1002
+    }
+  },
+  "cv": {
+    "folds": 5,
+    "model": {
+      "roc_auc": 0.8128,
+      "log_loss": 0.3089,
+      "brier": 0.0931
+    },
+    "statsbomb_xg": {
+      "roc_auc": 0.8555,
+      "log_loss": 0.2887,
+      "brier": 0.0867
+    }
+  }
+}
