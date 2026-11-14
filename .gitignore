@@ -1,0 +1,42 @@
+# Python
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# Secrets
+.env
+.env.*
+*.key
+credentials*.json
+
+# StatsBomb raw data (download with: python data/download_data.py)
+data/raw/
+data/processed/
+*.parquet
+
+# Video and model weights (tracking work, planned)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.pt
+*.pth
+*.onnx
+runs/
+
+# Large or generated outputs
+outputs/
+*.zip
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

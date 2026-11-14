@@ -1,0 +1,11 @@
+# Tested with Python 3.14.5 on Windows 11
+statsbombpy==1.19.0
+mplsoccer==1.6.1
+pandas==3.0.3
+numpy==2.5.0
+scikit-learn==1.9.0
+scipy==1.18.0
+matplotlib==3.11.0
+pillow==12.2.0
+requests==2.34.2
+pytest==9.2.0
