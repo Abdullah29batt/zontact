@@ -8,9 +8,13 @@ Cache layout (report/data/, git-ignored):
     matches.json              all 64 matches: id, stage, teams, score, date (+ shootout score)
     events/<match_id>.parquet every on-ball event of one match
     lineups/<match_id>.csv    team, full name, common name ("nickname") per player
+    three_sixty/<match_id>.parquet          StatsBomb 360: every player visible in each event's frame
+    three_sixty/<match_id>_visible.parquet  the part of the pitch the camera saw for each event
 
 report/cache_all.py fills the whole cache in one go (for offline use). The app
-only ever reads the cache; the scripts may download a missing match.
+only ever reads the cache; the scripts may download a missing match. The 360 files
+are optional: a match without them still loads, and the code that uses them
+(chances.py) falls back and says so.
 Data: StatsBomb Open Data (free, no login needed).
 """
 from __future__ import annotations
@@ -35,6 +39,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 INDEX_FILE = DATA_DIR / "matches.json"
 EVENTS_DIR = DATA_DIR / "events"
 LINEUPS_DIR = DATA_DIR / "lineups"
+FRAMES_DIR = DATA_DIR / "three_sixty"
 
 # Order of stages in the app's match selector.
 STAGE_ORDER = ["Group Stage", "Round of 16", "Quarter-finals", "Semi-finals", "3rd Place Final", "Final"]
@@ -74,6 +79,18 @@ def events_file(match_id: int) -> Path:
 
 def lineups_file(match_id: int) -> Path:
     return LINEUPS_DIR / f"{match_id}.csv"
+
+
+def frames_file(match_id: int) -> Path:
+    return FRAMES_DIR / f"{match_id}.parquet"
+
+
+def visible_file(match_id: int) -> Path:
+    return FRAMES_DIR / f"{match_id}_visible.parquet"
+
+
+def has_frames(match_id: int) -> bool:
+    return frames_file(match_id).exists() and visible_file(match_id).exists()
 
 
 def is_cached(match_id: int) -> bool:
@@ -121,6 +138,33 @@ def download_match(match_id: int) -> None:
         if row["match_id"] == match_id:
             row["shootout"] = shootout_score(events, row["home_team"], row["away_team"])
     _save_index(index)
+
+    try:
+        download_frames(match_id)
+    except Exception as e:  # 360 data is optional; the match still works without it
+        print(f"  no StatsBomb 360 data for match {match_id}: {e}")
+
+
+def download_frames(match_id: int) -> None:
+    """Fetch one match's StatsBomb 360 freeze frames into the cache.
+
+    Each frame lists the players the broadcast camera could see at that event:
+    teammate (same team as the event's player), actor (the event's player),
+    keeper, and location. statsbombpy's DataFrame format fails on this pandas
+    version (duplicate index), so the raw records are flattened here.
+    """
+    from statsbombpy import sb
+
+    frames = sb.frames(match_id=match_id, fmt="dict")
+    players = pd.DataFrame([{
+        "event_uuid": f["event_uuid"], "teammate": p["teammate"], "actor": p["actor"], "keeper": p["keeper"],
+        "x": float(p["location"][0]), "y": float(p["location"][1]),
+    } for f in frames for p in f["freeze_frame"]])
+    visible = pd.DataFrame({"event_uuid": [f["event_uuid"] for f in frames],
+                            "visible_area": [[float(v) for v in f["visible_area"]] for f in frames]})
+    FRAMES_DIR.mkdir(parents=True, exist_ok=True)
+    players.to_parquet(frames_file(match_id))
+    visible.to_parquet(visible_file(match_id))
 
 
 def _save_index(index: list[dict]) -> None:
@@ -175,6 +219,18 @@ def load(match_id: int | None = None, download: bool = True,
             events[col] = pd.Series(None, index=events.index, dtype=object)
     labels = player_labels(pd.read_csv(lineups_file(match_id)))
     return match, events, labels
+
+
+def load_frames(match_id: int) -> tuple[pd.DataFrame, dict[str, list[float]]] | None:
+    """(players per frame, {event id: visible-area polygon}) from the cache, or None.
+
+    Never downloads: the app calls this offline. None means no 360 data is cached.
+    """
+    if not has_frames(match_id):
+        return None
+    visible = pd.read_parquet(visible_file(match_id))
+    return (pd.read_parquet(frames_file(match_id)),
+            {u: list(a) for u, a in zip(visible["event_uuid"], visible["visible_area"])})
 
 
 # ── Names ────────────────────────────────────────────────────────────────────

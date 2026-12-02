@@ -130,16 +130,17 @@ def penalty_dependence(match, events, stats, labels) -> list[Finding]:
         mine = [c for c in chances if c.team == team]
         how = "; ".join(f"the {match_clock(c.minute, c.period)} penalty was {describe(c, labels)}" for c in mine)
         how = how[0].upper() + how[1:] + "." if how else ""
-        if mine and all(c.xg >= REAL_CHANCE for c in mine):
-            head = (f"**{team}'s penalties came from real chances:** {_plural(pens, 'penalty', 'penalties')} "
-                    f"made up {share:.0%} of their {xg:.2f} xG.")
-        else:
-            head = (f"**{team}'s xG leaned on penalties:** {_plural(pens, 'penalty', 'penalties')} made up "
-                    f"{share:.0%} of their {xg:.2f} xG.")
+        title = (f"**{team}'s penalties came from real chances:**" if mine and all(c.xg >= REAL_CHANCE for c in mine)
+                 else f"**{team}'s xG leaned on penalties:**")
+        n_pens = _plural(pens, 'penalty', 'penalties')
+        keys = {f"xg:{team}", f"pen_share:{team}", f"denied:{team}"}
+        # Second version (same facts in xG instead of a percentage) for when the share
+        # happens to equal a number already shown in another finding.
+        versions = [Finding(0.9, f"{title} {n_pens} made up {share:.0%} of their {xg:.2f} xG. {how}".strip(), keys),
+                    Finding(0.9, f"{title} {n_pens} made up {xg - npxg:.2f} of their {xg:.2f} xG. {how}".strip(), keys)]
         if best is None or share > best[0]:
-            best = (share, Finding(0.9, f"{head} {how}".strip(),
-                                   {f"xg:{team}", f"pen_share:{team}", f"denied:{team}"}))
-    return [best[1]] if best else []
+            best = (share, versions)
+    return best[1] if best else []
 
 
 def red_card(match, events, labels) -> list[Finding]:

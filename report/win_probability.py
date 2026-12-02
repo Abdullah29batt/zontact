@@ -37,8 +37,10 @@ WHY IT IS SIMPLIFIED (limits)
    that never became a shot (a cut-back that nobody reached).
 4. Penalties are almost a coin toss weighted at ~0.78, and whether a foul gives a
    penalty is a referee decision, not chance creation. That's why the result is
-   shown three ways. The chance-adjusted value of a foul only knows its location,
-   so it under-rates a player who was clean through on goal.
+   shown three ways. The chance-adjusted value of a foul is a location estimate,
+   raised to a 1v1 value when the StatsBomb 360 frame shows no defender between
+   the fouled player and the goal (see chances.py). A 1v1 from a tight angle is
+   still valued as an average 1v1.
 """
 from __future__ import annotations
 

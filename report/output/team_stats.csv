@@ -7,8 +7,8 @@ goals,3,3
 xg,2.76,2.27
 penalties,1,2
 npxg (non-penalty),1.97,0.71
-denied chance xg (penalties),0.04,0.04
-chance-adjusted xg,2.01,0.75
+denied chance xg (penalties),0.17,0.17
+chance-adjusted xg,2.14,0.88
 passes_attempted,693,570
 pass_completion_pct,80.8,76.1
 ppda,9.77,12.03

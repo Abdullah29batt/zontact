@@ -78,20 +78,20 @@ Every number below is printed by those scripts. All stats cover periods 1–4 (9
 | Goals | 3 | 3 |
 | Shots (on target) | 20 (10) | 10 (5) |
 | xG / non-penalty xG | 2.76 / 1.97 | 2.27 / 0.71 |
-| Chance-adjusted xG (non-penalty xG + chances that earned penalties) | 2.01 | 0.75 |
+| Chance-adjusted xG (non-penalty xG + chances that earned penalties) | 2.14 | 0.88 |
 | Possession (pass share / time) | 54.9% / 54.6% | 45.1% / 45.4% |
 | Passes, completion | 693, 80.8% | 570, 76.1% |
 | Completed passes, kick-off to 41' (same window) | 233 (5.75 / min) | 116 (2.86 / min) |
 | PPDA (lower = more pressing) | 9.77 | 12.03 |
 | Defensive actions in the opponent's half | 38% of 90 | 41% of 73 |
-| **Simulated result, chance-adjusted xG** (100,000 runs) | **70% win** | **11% win** (draw 20%) |
+| **Simulated result, chance-adjusted xG** (100,000 runs) | **69% win** | **12% win** (draw 19%) |
 | Simulated result, non-penalty xG | 70% win | 10% win (draw 20%) |
 | Simulated result, all xG incl. penalties | 49% win | 27% win (draw 24%) |
 
 **Key findings:**
 - **France didn't shoot for 67 minutes.** Their first shot came in the 68th minute, and before Mbappé's 80th-minute penalty they had 0.15 xG. Two penalties make up 69% of France's xG.
-- **On open-play chances Argentina were the clearly better team.** In the chance-adjusted simulation they win 70% of matches and France 11%. Counting each penalty at 0.78 xG narrows that to 49% vs 27%, and the real 3–3 comes up in 8% of runs.
-- **France's penalties were not won from big chances.** Kolo Muani was fouled inside the box but 21 yards from the centre of goal at a tight angle. A shot from there is worth about 0.04 xG, and the 79 real World Cup shots from within 4 yards of that spot averaged 0.04 StatsBomb xG. The 118' penalty was a Montiel handball blocking an Mbappé shot worth 0.03 xG. Replacing the penalties with the chances that earned them adds only 0.04 xG to each team. (Caveat: a location-only estimate can't see that a player was clean through on goal.)
+- **On open-play chances Argentina were the clearly better team.** In the chance-adjusted simulation they win 69% of matches and France 12%. Counting each penalty at 0.78 xG narrows that to 49% vs 27%, and the real 3–3 comes up in 8% of runs.
+- **What the 360 data shows about the penalties.** In the StatsBomb 360 frame of Kolo Muani's foul (80'), no defender stood in the triangle between him and the goalposts (Otamendi, who fouled him, is left out) and the goalkeeper was 17 yards away. So the denied chance is valued at the 1v1 value, 0.17 xG, instead of the 0.04 a shot from that spot is worth by location alone (21 yards from the centre of goal, at a tight angle). Di María's foul for Argentina's 23' penalty passes the same test, so both teams get 0.17 denied-chance xG. The 118' penalty was a Montiel handball blocking an Mbappé shot worth 0.03 xG, which is already counted. (Caveat: the triangle is narrow, so it detects a clear line to goal rather than a true breakaway; Di María had defenders close by, just outside it.)
 - **Argentina had twice France's passing rate before France's first change.** From kick-off to Deschamps' double substitution at 41' (Dembélé and Giroud off, 40.5 minutes of play), Argentina completed 233 passes to France's 116: 5.75 vs 2.86 per minute. Over each team's own window up to its first substitution (in this match also each team's longest spell with an unchanged eleven), the rates are 4.44 per minute for Argentina (until 64', 71.4 minutes of play including first-half stoppage time) and 2.86 for France.
 - **Argentina defended more often relative to France's passing; France defended slightly higher.** Argentina's lower PPDA (9.77 vs 12.03) means more defensive actions per opponent pass in the pressing zone. France made fewer defensive actions (73 vs 90), but a slightly higher share of them in the opponent's half (41% vs 38%).
 
@@ -112,12 +112,18 @@ Every number below is printed by those scripts. All stats cover periods 1–4 (9
 - **Pass networks:** completed passes only, in each team's longest spell with an unchanged eleven (every substitution or red card starts a new spell). The window is shown in the chart title, and spells under 30 minutes are flagged as a small sample. Using only the time before the first change can mislead: France v Australia had an injury substitution after 12 minutes, but France's longest unchanged spell ran 13'–77'.
 - **Simulation:** treats each chance as an independent coin flip weighted by its xG. That ignores rebounds, game state and finishing skill (see the comments in [`report/win_probability.py`](report/win_probability.py)).
 - **Penalties, three ways.** *Non-penalty* xG removes each penalty but also the chance that earned it. *All shots* counts each penalty at ~0.78 xG. **Chance-adjusted** (the default) replaces each penalty with the chance that earned it:
-  - a foul is valued as a shot from where it happened;
+  - a foul is valued as a shot from where it happened, raised to the **1v1 value** when the player had a clear line to goal (360 check below);
   - a handball that blocked a shot is that shot, which is already counted, so nothing is added twice.
 - **Own goals** are simulated as the chance they came from: the shot that led to them (already counted), or an estimated shot from where the defender turned the ball in. They are not added as certain goals.
 - **Location xG estimate** ([`report/chances.py`](report/chances.py)): a logistic regression on distance and angle to goal (the same features as `src/zontact/features.py`), fitted on all 1,130 open-play, non-header shots of the 2022 World Cup. Its coefficients are in [`report/location_xg.json`](report/location_xg.json); refit with `python report/chances.py --fit`.
   - **How well it does:** it correlates 0.80 with StatsBomb's xG for the same shots, with an AUC of 0.800 against StatsBomb's 0.839.
-  - **Limit:** it only knows the location, so a player clean through on goal is worth more than its estimate.
+  - **Limit:** it only knows the location, so a player clean through on goal is worth more than its estimate. The 360 check corrects this for fouls.
+- **Through on goal (StatsBomb 360)**, for penalties won by a foul:
+  - **Rule:** draw the triangle between the fouled player and the two goalposts, and count the opponents inside it in the 360 frame of the foul. The goalkeeper is left out (his distance is reported instead), and so is the defender who made the foul (the nearest opponent within 2 yards, unless that is the keeper).
+  - **0 defenders = 1v1:** the denied chance is raised to the 1v1 value. With 1 or more, the location estimate stays.
+  - **1v1 value, 0.17 xG:** the mean StatsBomb xG of the 395 open-play, non-header World Cup shots from inside the box that pass the same test (80 of them scored, 20%). It is computed by `python report/chances.py --fit` and stored in [`report/location_xg.json`](report/location_xg.json); `--one-v-one` lists the shots.
+  - **Fallback:** with no 360 frame, or part of the triangle outside the camera's view, the location estimate stays and the description says why (e.g. Ecuador v Senegal).
+  - **Limits:** the triangle's base is the 8-yard goal mouth, so it is narrow. It detects a clear line to goal, not a breakaway: every penalty foul with a usable frame in 2022 passed it. A 1v1 from a tight angle is still valued as an average one.
 
 ### Interactive app
 
@@ -127,12 +133,12 @@ Every number below is printed by those scripts. All stats cover periods 1–4 (9
 - **Five tabs:** Overview (KPI cards and three auto-generated key findings), Shots, Passing, Pressing, and Win probability (chance-adjusted by default, with "without penalties" and "with penalties" options, plus a 10,000–100,000 simulation slider).
 
 ```bash
-python report/cache_all.py   # once, with internet: all 64 matches (~29 MB) into report/data/
+python report/cache_all.py   # once, with internet: all 64 matches + 360 frames (~95 MB) into report/data/
 streamlit run app.py         # then works fully offline
 ```
 
 How it works:
-- **Offline:** the app never downloads. It reads only `report/data/`, and a match missing from the cache shows a message telling you to run `cache_all.py`.
+- **Offline:** the app never downloads. It reads only `report/data/`, and a match missing from the cache shows a message telling you to run `cache_all.py`. The 360 frames are read from the cache too; without them the penalty values fall back to the location estimate, with a note.
 - **Team colours:** each team has a kit colour, adjusted per match so it is readable on the dark background (contrast ≥ 3.5:1) and clearly different from the opponent's, with a fallback pair if needed. See [`report/colors.py`](report/colors.py).
 - **Key findings:** written from templates driven by the match's numbers (result vs xG, penalties, red cards, shot volume vs quality, possession, pressing, late goals, biggest miss). Each template is used only when the data supports it, and no number appears in two findings: a finding that would repeat a metric or a number already shown is replaced by the next strongest one. See [`report/findings.py`](report/findings.py).
 - **Labels never overlap:** goal and player labels are placed by measuring their rendered size and taking the first free spot. When a team scored more than 3 goals close together, its goals are numbered on the pitch and listed in a key beside it. Checked on all 64 matches: no overlapping labels.
@@ -222,8 +228,8 @@ zontact/
 │   ├── load_match.py         #   cache layout, load(match_id), player labels, overview
 │   ├── cache_all.py          #   download all 64 matches to report/data/ (git-ignored)
 │   ├── colors.py             #   readable, distinct team colours per match
-│   ├── chances.py            #   chances behind penalties and own goals, location xG estimate
-│   ├── location_xg.json      #   fitted distance/angle model (python report/chances.py --fit)
+│   ├── chances.py            #   chances behind penalties and own goals, location xG, 360 1v1 check
+│   ├── location_xg.json      #   distance/angle model + 1v1 value (python report/chances.py --fit)
 │   ├── team_stats.py         #   possession, shots, xG, passing, PPDA -> output/team_stats.csv
 │   ├── charts.py             #   shot map + xG flow (and the shared dark theme)
 │   ├── pass_networks.py      #   pass networks for each team's longest unchanged eleven

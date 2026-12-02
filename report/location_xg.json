@@ -8,5 +8,12 @@
     -0.012063
   ],
   "intercept": 1.222304,
-  "trained_on": "1130 open-play, non-header shots (122 goals) from 64 matches of the 2022 World Cup"
+  "trained_on": "1130 open-play, non-header shots (122 goals) from 64 matches of the 2022 World Cup",
+  "one_v_one": {
+    "xg": 0.1696,
+    "shots": 395,
+    "goals": 80,
+    "conversion": 0.2025,
+    "definition": "mean StatsBomb xG of the 395 open-play, non-header shots from inside the box with no defender (goalkeeper excluded) in the triangle between the shooter and the posts, out of 591 in-box shots whose triangle was fully in the 360 camera view (637 in-box shots in total), 2022 World Cup"
+  }
 }
