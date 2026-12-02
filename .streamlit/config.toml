@@ -1,0 +1,13 @@
+# Dark theme matching the report charts (background #0A1628).
+[theme]
+base = "dark"
+backgroundColor = "#0A1628"
+secondaryBackgroundColor = "#12223D"
+textColor = "#FFFFFF"
+primaryColor = "#75AADB"
+
+[client]
+toolbarMode = "viewer"  # hide developer options (e.g. "Deploy") during the demo
+
+[browser]
+gatherUsageStats = false

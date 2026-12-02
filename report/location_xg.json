@@ -1,0 +1,12 @@
+{
+  "features": [
+    "distance",
+    "angle"
+  ],
+  "coef": [
+    -0.179718,
+    -0.012063
+  ],
+  "intercept": 1.222304,
+  "trained_on": "1130 open-play, non-header shots (122 goals) from 64 matches of the 2022 World Cup"
+}

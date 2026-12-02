@@ -10,3 +10,4 @@ matplotlib==3.11.0
 pillow==12.2.0
 requests==2.34.2
 pytest==9.2.0
+streamlit==1.58.0

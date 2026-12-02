@@ -1,9 +1,10 @@
-"""Step 2: team stats for the final -> report/output/team_stats.csv
+"""Team stats for any match -> report/output/team_stats.csv
 
-    python report/team_stats.py
+    python report/team_stats.py            # the final
+    python report/team_stats.py 3869486    # any match id (-> report/output/<id>/)
 
 Everything excludes the penalty shootout (period 5): it is not part of the
-match itself and would add 8 "shots" at 0.78 xG each.
+match itself (in the final it would add 8 "shots" at 0.78 xG each).
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from chances import chance_adjusted_xg
 from load_match import SHOOTOUT_PERIOD, goals_by_team, load
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
@@ -116,11 +118,15 @@ def team_stats(match: dict, events: pd.DataFrame) -> pd.DataFrame:
             "xg": round(float(s["shot_statsbomb_xg"].sum()), 2),
             "penalties": int((s["shot_type"] == "Penalty").sum()),
             "npxg (non-penalty)": round(float(non_pen["shot_statsbomb_xg"].sum()), 2),
+            # The chances that EARNED penalties (see chances.py), and npxG + those chances.
+            "denied chance xg (penalties)": round(chance_adjusted_xg(events, team)[0], 2),
+            "chance-adjusted xg": round(chance_adjusted_xg(events, team)[1], 2),
             "passes_attempted": len(p),
             # A pass is complete when StatsBomb records no outcome; any outcome
             # (Incomplete, Out, Pass Offside, Unknown, ...) means it failed.
             "pass_completion_pct": round(float(p["pass_outcome"].isna().mean()) * 100, 1),
-            "ppda": round(opp_passes_zone / def_actions_zone, 2),
+            # No defensive actions in the zone at all -> PPDA is undefined (shown as NaN).
+            "ppda": round(opp_passes_zone / def_actions_zone, 2) if def_actions_zone else float("nan"),
             "ppda: opponent passes in zone": opp_passes_zone,
             "ppda: our defensive actions in zone": def_actions_zone,
         }
@@ -130,12 +136,16 @@ def team_stats(match: dict, events: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    match, events, _ = load()
+    from charts import match_from_argv, output_dir  # only the script needs matplotlib
+
+    match_id = match_from_argv()
+    match, events, _ = load(match_id)
     table = team_stats(match, events)
-    OUTPUT_DIR.mkdir(exist_ok=True)
-    out = OUTPUT_DIR / "team_stats.csv"
+    folder = output_dir(match_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / "team_stats.csv"
     table.to_csv(out, index_label="stat")
-    print(f"\n{match['home_team']} vs {match['away_team']}: World Cup final 2022, periods 1-4 (no shootout)\n")
+    print(f"\n{match['home_team']} vs {match['away_team']}: {match['stage']}, periods 1-4 (no shootout)\n")
     print(table.to_string())
     print(f"\nSaved {out}")
 
