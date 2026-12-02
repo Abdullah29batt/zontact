@@ -43,3 +43,6 @@ Thumbs.db
 
 # Original pre-refactor scripts and images (kept locally, not published)
 _archive_original/
+
+# Match report cache (re-created by report/load_match.py)
+report/data/

@@ -1,0 +1,14 @@
+stat,Argentina,France
+possession_pct (pass share),54.9,45.1
+"possession_pct (time, for comparison)",54.6,45.4
+shots,20,10
+shots_on_target,10,5
+goals,3,3
+xg,2.76,2.27
+penalties,1,2
+npxg (non-penalty),1.97,0.71
+passes_attempted,693,570
+pass_completion_pct,80.8,76.1
+ppda,9.77,12.03
+ppda: opponent passes in zone,420,481
+ppda: our defensive actions in zone,43,40
