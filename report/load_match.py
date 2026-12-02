@@ -27,7 +27,14 @@ SHOOTOUT_PERIOD = 5  # StatsBomb periods: 1-2 = halves, 3-4 = extra time, 5 = pe
 DATA_DIR = Path(__file__).resolve().parent / "data"
 EVENTS_FILE = DATA_DIR / "events.parquet"   # every on-ball event of the match
 MATCH_FILE = DATA_DIR / "match.json"        # id, teams, official score, date
-PLAYERS_FILE = DATA_DIR / "players.csv"     # full name -> short display name
+PLAYERS_FILE = DATA_DIR / "players.csv"     # team, full name, common name ("nickname")
+
+
+# Known problems in StatsBomb's names for this match, fixed by hand:
+LABEL_FIXES = {
+    "Randal Kolo Muani": "Kolo Muani",  # StatsBomb's nickname is truncated to "Randal Kolo"
+    "Enzo Fernandez": "Fernández",      # StatsBomb spells it without the accent
+}
 
 
 def short_name(full_name: str, nickname: str | None) -> str:
@@ -36,8 +43,30 @@ def short_name(full_name: str, nickname: str | None) -> str:
     StatsBomb events use full legal names. The lineups file has the common
     name ("nickname"); we drop the first name from it to get a chart label.
     """
+    if full_name in LABEL_FIXES:
+        return LABEL_FIXES[full_name]
     words = (nickname or full_name).split()
     return words[0] if len(words) == 1 else " ".join(words[1:])
+
+
+def player_labels(players: pd.DataFrame) -> dict[str, str]:
+    """{player_name: label}, unique within each team.
+
+    Argentina's squad has three Martínez (Emiliano, Lautaro, Lisandro). Duplicates
+    get a first initial ("E. Martínez"); if that still clashes (Lautaro / Lisandro),
+    the full common name is used.
+    """
+    p = players.copy()
+    p["common"] = [k if isinstance(k, str) else n for n, k in zip(p["player_name"], p["player_nickname"])]
+    p["label"] = [short_name(n, k if isinstance(k, str) else None)
+                  for n, k in zip(p["player_name"], p["player_nickname"])]
+    for step in ("initial", "full"):
+        dup = p.duplicated(["team", "label"], keep=False)
+        if step == "initial":
+            p.loc[dup, "label"] = p.loc[dup].apply(lambda r: f"{r['common'][0]}. {r['label']}", axis=1)
+        else:
+            p.loc[dup, "label"] = p.loc[dup, "common"]
+    return dict(zip(p["player_name"], p["label"]))
 
 
 def _download() -> None:
@@ -60,15 +89,15 @@ def _download() -> None:
     events = sb.events(match_id=match["match_id"])
 
     # 3) Lineups, only to get short player names for chart labels.
+    #    We save the raw names; labels are built in load(), so label rules can
+    #    change without downloading again.
     lineups = sb.lineups(match_id=match["match_id"])
-    players = pd.concat(lineups.values(), ignore_index=True)
-    players["label"] = [short_name(n, k if isinstance(k, str) else None)
-                        for n, k in zip(players["player_name"], players["player_nickname"])]
+    players = pd.concat([df.assign(team=team) for team, df in lineups.items()], ignore_index=True)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     events.to_parquet(EVENTS_FILE)  # parquet keeps column types and is ~10x smaller than JSON
     MATCH_FILE.write_text(json.dumps(match, indent=2), encoding="utf-8")
-    players[["player_name", "label"]].to_csv(PLAYERS_FILE, index=False)
+    players[["team", "player_name", "player_nickname"]].to_csv(PLAYERS_FILE, index=False)
 
 
 def load(refresh: bool = False) -> tuple[dict, pd.DataFrame, dict[str, str]]:
@@ -78,8 +107,7 @@ def load(refresh: bool = False) -> tuple[dict, pd.DataFrame, dict[str, str]]:
         _download()
     match = json.loads(MATCH_FILE.read_text(encoding="utf-8"))
     events = pd.read_parquet(EVENTS_FILE)
-    labels = dict(pd.read_csv(PLAYERS_FILE).itertuples(index=False, name=None))
-    return match, events, labels
+    return match, events, player_labels(pd.read_csv(PLAYERS_FILE))
 
 
 def goals_by_team(events: pd.DataFrame) -> pd.Series:

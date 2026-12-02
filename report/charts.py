@@ -20,7 +20,19 @@ from load_match import SHOOTOUT_PERIOD, load  # noqa: E402
 from team_stats import team_stats  # noqa: E402
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+DOCS_DIR = Path(__file__).resolve().parents[1] / "docs" / "images" / "report"  # README copies
 DPI = 200
+DOCS_DPI = 150
+
+
+def save(fig, name: str) -> None:
+    """Save a chart twice: full quality (200 dpi) in report/output/, lighter (150 dpi) for the README."""
+    for folder, dpi in ((OUTPUT_DIR, DPI), (DOCS_DIR, DOCS_DPI)):
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / name
+        fig.savefig(path, dpi=dpi, bbox_inches="tight")
+        print(f"Saved {path} ({path.stat().st_size // 1024} KB, {dpi} dpi)")
+    plt.close(fig)
 
 # ── Theme ────────────────────────────────────────────────────────────────────
 BG = "#0A1628"
@@ -206,13 +218,8 @@ def main() -> None:
     shots = ev[ev["type"] == "Shot"]
     stats = team_stats(match, events)
 
-    OUTPUT_DIR.mkdir(exist_ok=True)
-    for name, fig in [("shot_map.png", shot_map(match, shots, stats, labels)),
-                      ("xg_flow.png", xg_flow(match, shots, events, labels))]:
-        path = OUTPUT_DIR / name
-        fig.savefig(path, dpi=DPI, bbox_inches="tight")
-        plt.close(fig)
-        print(f"Saved {path} ({path.stat().st_size // 1024} KB)")
+    save(shot_map(match, shots, stats, labels), "shot_map.png")
+    save(xg_flow(match, shots, events, labels), "xg_flow.png")
 
 
 if __name__ == "__main__":

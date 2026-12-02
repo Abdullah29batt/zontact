@@ -9,6 +9,7 @@ step by step, starting with the core building blocks on public data:
 
 - an **expected-goals (xG) model** trained on StatsBomb event data and evaluated against StatsBomb's own xG,
 - **shot maps** and **pass networks** generated from match events,
+- a **match report** for the 2022 World Cup final: team stats with PPDA, shot map, xG flow, pass networks, defensive heatmaps and an xG-based win-probability simulation,
 - a small, tested Python package (`src/zontact`) so every number and chart in this README can be reproduced with one command.
 
 > **Status:** early stage. Everything under [Done](#done) runs and is tested. Everything under
@@ -65,6 +66,49 @@ shot is 87% accurate and completely useless. xG is a **probability**, so it need
 
 ---
 
+## Match report: 2022 World Cup final, Argentina 3–3 France
+
+A match report built from StatsBomb event data (match 3869685) by six scripts in [`report/`](report/).
+Every number below is printed by those scripts. All stats cover periods 1–4 (90 minutes plus extra time) and exclude the penalty shootout, which Argentina won 4–2.
+
+| | Argentina | France |
+|---|---|---|
+| Goals | 3 | 3 |
+| Shots (on target) | 20 (10) | 10 (5) |
+| xG / non-penalty xG | 2.76 / 1.97 | 2.27 / 0.71 |
+| Possession (pass share / time) | 54.9% / 54.6% | 45.1% / 45.4% |
+| Passes, completion | 693, 80.8% | 570, 76.1% |
+| Completed passes, kick-off to 41' (same window) | 233 (5.75 / min) | 116 (2.86 / min) |
+| PPDA (lower = more pressing) | 9.77 | 12.03 |
+| Defensive actions in the opponent's half | 38% of 90 | 41% of 73 |
+| **Simulated result, non-penalty xG** (100,000 runs) | **70% win** | **10% win** (draw 20%) |
+| **Simulated result, all xG incl. penalties** | **49% win** | **27% win** (draw 24%) |
+
+**Key findings:**
+- **France didn't shoot for 67 minutes.** Their first shot came in the 68th minute, and before Mbappé's 80th-minute penalty they had 0.15 xG. Two penalties make up 69% of France's xG.
+- **On open-play chances Argentina were the clearly better team.** In the non-penalty simulation they win 70% of matches and France 10%. Including penalties narrows that to 49% vs 27%, and the real 3–3 comes up in 8% of runs.
+- **Argentina had twice France's passing rate before France's first change.** From kick-off to Deschamps' double substitution at 41' (Dembélé and Giroud off, 40.5 minutes of play), Argentina completed 233 passes to France's 116: 5.75 vs 2.86 per minute. Over each team's own window up to its first substitution, the rates are 4.44 per minute for Argentina (until 64', 71.4 minutes of play including first-half stoppage time) and 2.86 for France.
+- **Argentina defended more often relative to France's passing; France defended slightly higher.** Argentina's lower PPDA (9.77 vs 12.03) means more defensive actions per opponent pass in the pressing zone. France made fewer defensive actions (73 vs 90), but a slightly higher share of them in the opponent's half (41% vs 38%).
+
+| Shot map | xG flow |
+|---|---|
+| ![Shot map](docs/images/report/shot_map.png) | ![xG flow](docs/images/report/xg_flow.png) |
+
+![Pass networks](docs/images/report/pass_networks.png)
+
+| Defensive actions | Simulated scorelines |
+|---|---|
+| ![Defensive heatmaps](docs/images/report/pressing.png) | ![Win probability](docs/images/report/win_probability.png) |
+
+*README images are 150 dpi copies in `docs/images/report/`; full 200 dpi versions are in `report/output/`.*
+
+**Method notes:**
+- **PPDA:** opponent passes in their own defensive 60%, divided by our tackles, interceptions, challenges and fouls in that zone. Pressures are excluded.
+- **Pass networks:** completed passes only, up to each team's first substitution.
+- **Simulation:** treats each shot as an independent coin flip weighted by its xG. That ignores rebounds, game state and finishing skill (see the comments in [`report/win_probability.py`](report/win_probability.py)).
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -74,15 +118,15 @@ flowchart LR
         B --> C[xG model<br/>logistic regression]
         B --> D[Visualisations<br/>shot map, pass network]
         C --> E[xG map +<br/>evaluation report]
+        B --> M[Match report<br/>2022 WC final]
     end
     subgraph planned["Planned (not built yet)"]
-        F[Automated<br/>match report]
+        F[Automated report<br/>for any match]
         V[Match video] --> Y[YOLOv8<br/>player & ball detection]
         Y --> T[ByteTrack<br/>player IDs across frames]
         T --> H[Pitch homography<br/>pixels to pitch coordinates]
     end
-    C -.-> F
-    D -.-> F
+    M -.-> F
     H -.-> B
 
     classDef todo stroke-dasharray: 5 5
@@ -99,10 +143,11 @@ flowchart LR
 - [x] Logistic-regression xG model with held-out and cross-validated evaluation against StatsBomb xG (`src/zontact/xg.py`)
 - [x] Shot map, pass network and xG map (`src/zontact/plots.py`)
 - [x] One-command reproduction of all numbers and charts, plus unit and regression tests
+- [x] Match report for the 2022 World Cup final (`report/`): team stats incl. PPDA, shot map, xG flow, pass networks, defensive heatmaps, Monte Carlo win probability
 
 ### Planned
 None of these exist in the repo yet.
-- [ ] **Automated match report:** a multi-panel PDF/HTML report per match combining the charts and xG
+- [ ] **Automated match report:** run the `report/` pipeline for any match id and export it as a single multi-panel PDF/HTML
 - [ ] **Video tracking:** YOLOv8 player/ball detection, then ByteTrack for consistent player IDs, then pitch homography to map pixels onto pitch coordinates
 - [ ] **PostgreSQL star schema:** fact tables (events, shots, passes) and dimension tables (players, teams, matches)
 - [ ] **Power BI dashboard** on top of the star schema
@@ -116,8 +161,8 @@ None of these exist in the repo yet.
 | Area | Tools |
 |---|---|
 | Language | Python 3.14 |
-| Data | [StatsBomb Open Data](https://github.com/statsbomb/open-data), `statsbombpy`, pandas, NumPy |
-| Modelling | scikit-learn (logistic regression, stratified split and CV, ROC-AUC, log loss, Brier) |
+| Data | [StatsBomb Open Data](https://github.com/statsbomb/open-data), `statsbombpy`, pandas, NumPy, pyarrow (parquet cache) |
+| Modelling | scikit-learn (logistic regression, stratified split and CV, ROC-AUC, log loss, Brier), NumPy Monte Carlo simulation |
 | Visualisation | matplotlib, `mplsoccer` |
 | Quality | pytest (unit tests and a regression test that re-derives the published numbers) |
 
@@ -135,8 +180,16 @@ zontact/
 ├── scripts/
 │   ├── reproduce_xg.py       # -> reports/xg_metrics.json
 │   └── make_figures.py       # -> docs/images/*.jpg
-├── reports/xg_metrics.json   # evaluation output (sample report)
-├── docs/images/              # README charts
+├── report/                   # match report: 2022 World Cup final
+│   ├── load_match.py         #   download once, cache to report/data/ (git-ignored), overview
+│   ├── team_stats.py         #   possession, shots, xG, passing, PPDA -> output/team_stats.csv
+│   ├── charts.py             #   shot map + xG flow (and the shared colour theme)
+│   ├── pass_networks.py      #   pass networks until each team's first substitution
+│   ├── pressing.py           #   defensive-action heatmaps
+│   ├── win_probability.py    #   Monte Carlo on xG
+│   └── output/               #   CSV + PNG charts (200 dpi; 150 dpi copies in docs/images/report/)
+├── reports/xg_metrics.json   # xG model evaluation output
+├── docs/images/              # README charts (report/ = match report copies)
 ├── tests/                    # pytest
 ├── Makefile
 ├── LICENSE                   # MIT
@@ -158,6 +211,14 @@ python data/download_data.py      # 23 JSON files (~60 MB) from StatsBomb Open D
 python scripts/reproduce_xg.py    # prints the results table, writes reports/xg_metrics.json
 python scripts/make_figures.py    # regenerates docs/images/
 pytest                            # 8 tests
+
+# Match report (2022 World Cup final); the first script downloads and caches the match
+python report/load_match.py
+python report/team_stats.py
+python report/charts.py
+python report/pass_networks.py
+python report/pressing.py
+python report/win_probability.py
 ```
 
 With `make` installed: `make all`, or `make xg`, `make figures`, `make test`.
@@ -166,7 +227,8 @@ With `make` installed: `make all`, or `make xg`, `make figures`, `make test`.
 - Small sample: 490 shots from 20 matches of one season. The held-out test set has only 16 goals.
 - Four features only. There is no information on defenders, goalkeeper position or assist type (StatsBomb freeze frames are not used yet).
 - Penalties and free kicks are pooled with open-play shots and separated only by the `is_open_play` flag.
-- The data is European (La Liga, Champions League), not yet from Egyptian/MENA competitions.
+- The data comes from La Liga, the Champions League and the 2022 World Cup, not yet from Egyptian/MENA competitions.
+- The match report covers one match. Turning it into a pipeline that works for any match id is planned.
 
 ## Data & attribution
 
